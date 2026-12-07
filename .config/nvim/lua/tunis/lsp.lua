@@ -57,6 +57,20 @@ vim.api.nvim_create_autocmd("LspAttach", {
 local severity = vim.diagnostic.severity
 
 vim.diagnostic.config({
+    -- Short form at the end of the line: first line of the message only.
+    virtual_text = {
+        spacing = 2,
+        prefix = "●",
+        format = function(diagnostic)
+            return diagnostic.message:match("^[^\n]*")
+        end,
+    },
+    -- Full message, with the server that reported it, in the <leader>d / [d / ]d float.
+    float = {
+        source = true,
+        border = "rounded",
+    },
+    severity_sort = true,
     signs = {
         text = {
             [severity.ERROR] = " ",
