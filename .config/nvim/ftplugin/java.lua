@@ -44,8 +44,12 @@ if not ok then
   return
 end
 
-local project_name = fn.fnamemodify(fn.getcwd(), ":p:h:t")
-local project_setting = fn.getcwd() .. "/.jdtls"
+local root_dir = vim.fs.root(0, {
+  { "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts" },
+  ".git",
+}) or fn.getcwd()
+local project_name = fn.fnamemodify(root_dir, ":p:h:t")
+local project_setting = root_dir .. "/.jdtls"
 
 local settingsTable = {}
 local file = io.open(project_setting, "r") -- Open the file in read mode
@@ -116,28 +120,63 @@ vim.list_extend(
 -- end
 -- bundles = vim.tbl_filter(function(bundle) return bundle ~= "" and not should_ignore_bundle(bundle) end, bundles)
 
+-- JDKs installed by SDKMAN, as { major = 21, path = "..." }, newest first.
+local function sdkman_jdks()
+  local jdks = {}
+  for _, path in ipairs(fn.glob(home_dir .. "/.sdkman/candidates/java/*", true, true)) do
+    local name = fn.fnamemodify(path, ":t")
+    local major = tonumber(name:match("^(%d+)"))
+    if major and name ~= "current" then
+      table.insert(jdks, { major = major, path = path })
+    end
+  end
+  table.sort(jdks, function(a, b)
+    return a.major > b.major
+  end)
+  return jdks
+end
+
+local jdks = sdkman_jdks()
+
+-- jdtls itself needs Java 21+. Pin it to the newest installed JDK so that a shell
+-- running `sdk use java 17` (JAVA_HOME pointing to 17) does not crash the server.
+local jdtls_java = jdks[1] and jdks[1].major >= 21 and (jdks[1].path .. "/bin/java") or nil
+
+-- Let projects compile against the JDK they ask for (e.g. Java 17), whatever jdtls runs on.
+local runtimes = {}
+local seen = {}
+for _, jdk in ipairs(jdks) do
+  if not seen[jdk.major] then
+    seen[jdk.major] = true
+    table.insert(runtimes, { name = "JavaSE-" .. (jdk.major <= 8 and "1." .. jdk.major or jdk.major), path = jdk.path })
+  end
+end
+
+-- Drop what jdtls cannot load as a bundle: "" (glob result for a missing Mason package)
+-- and the plain jars shipped by java-test that are not OSGi plugins.
+local not_bundles = { "com.microsoft.java.test.runner-jar-with-dependencies.jar", "jacocoagent.jar" }
+bundles = vim.tbl_filter(function(bundle)
+  return bundle ~= "" and not vim.tbl_contains(not_bundles, fn.fnamemodify(bundle, ":t"))
+end, bundles)
+
 local config = {
   -- capabilities = require("cmp_nvim_lsp").default_capabilities(),
   capabilities = capabilities,
-  on_attach = function()
-    require("jdtls").setup_dap({ hotcodereplace = "auto" })
-    require("jdtls.dap").setup_dap_main_class_configs()
-  end,
+  -- No DAP setup here: nvim-jdtls does it by itself once the java-debug bundle is loaded,
+  -- and finds main classes when a debug session starts (:JdtUpdateDebugConfig to refresh by hand).
   cmd = {
     "jdtls",
     "-config",
     home_dir .. "/.cache/jdtls/config",
     "-data",
     workspace_dir,
-    get_lombok_javaagent(),
   },
-  root_dir = require("jdtls.setup").find_root({
-    "pom.xml",
-    "build.gradle",
-    ".git",
-  }),
+  root_dir = root_dir,
   settings = {
     java = {
+      configuration = {
+        runtimes = runtimes,
+      },
       jdt = {
         ls = {
           vmargs = "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx16G -Xms4G -Xss128M",
@@ -191,7 +230,17 @@ local config = {
   },
 }
 
-require("jdtls.ui").pick_one = function(items, prompt, label_fn)
+-- Only pass the Lombok agent when a jar was found: an empty "" argument breaks the jdtls launcher.
+local lombok_arg = get_lombok_javaagent()
+if lombok_arg ~= "" then
+  table.insert(config.cmd, lombok_arg)
+end
+
+if jdtls_java then
+  vim.list_extend(config.cmd, { "--java-executable", jdtls_java })
+end
+
+require("jdtls.ui").pick_one =function(items, prompt, label_fn)
   local co = coroutine.running()
   local callback = function(item)
     coroutine.resume(co, item)

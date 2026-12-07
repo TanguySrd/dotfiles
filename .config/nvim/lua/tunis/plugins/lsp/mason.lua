@@ -16,6 +16,11 @@ return {
         "tailwindcss",
         "ts_ls",
       },
+      -- jdtls is started by nvim-jdtls in ftplugin/java.lua; enabling it here too
+      -- would launch a second, conflicting jdtls instance on the same project.
+      automatic_enable = {
+        exclude = { "jdtls" },
+      },
     },
     dependencies = {
       {
@@ -44,6 +49,8 @@ return {
         "pylint",
         "sql-formatter",
         "stylua", -- lua formatter
+        "java-debug-adapter", -- jdtls bundle: debugging, main class discovery
+        "java-test", -- jdtls bundle: running JUnit/TestNG tests
       },
     },
     dependencies = {
