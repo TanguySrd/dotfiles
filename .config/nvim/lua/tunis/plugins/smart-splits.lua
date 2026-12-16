@@ -1,5 +1,15 @@
 return {
   "mrjones2014/smart-splits.nvim",
+  -- Not lazy loaded: the tmux backend sets @pane-is-vim when the plugin loads,
+  -- and ~/.tmux.conf's M-hjkl bindings depend on it to forward keys to nvim.
+  lazy = false,
+  -- v3 moved tmux support out of core into this backend plugin.
+  dependencies = {
+    { "smart-splits-nvim/backend-tmux", main = "smart-splits-backend-tmux" },
+  },
+  opts = {
+    mux = { backend = "smart-splits-backend-tmux" },
+  },
   init = function()
     local keymap = vim.keymap -- for conciseness
 
