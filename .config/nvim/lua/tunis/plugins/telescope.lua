@@ -1,6 +1,8 @@
 return {
   "nvim-telescope/telescope.nvim",
-  branch = "0.1.x",
+  -- master, not 0.1.x: 0.1.x calls nvim-treesitter's removed master-branch API
+  -- (parsers.ft_to_lang), which breaks previews with nvim-treesitter "main".
+  branch = "master",
   dependencies = {
     "nvim-lua/plenary.nvim",
     { "nvim-telescope/telescope-fzf-native.nvim", build = "make" },
