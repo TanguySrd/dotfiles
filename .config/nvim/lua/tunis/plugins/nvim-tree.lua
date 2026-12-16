@@ -15,6 +15,8 @@ return {
       },
       -- change folder arrow icons
       renderer = {
+        -- show chains of single-child folders (e.g. java packages com/example/app) as one node
+        group_empty = true,
         indent_markers = {
           enable = true,
         },
