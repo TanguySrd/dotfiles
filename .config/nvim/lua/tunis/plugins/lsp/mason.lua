@@ -18,8 +18,11 @@ return {
       },
       -- jdtls is started by nvim-jdtls in ftplugin/java.lua; enabling it here too
       -- would launch a second, conflicting jdtls instance on the same project.
+      -- eslint: nvim-lint already runs eslint_d (linting.lua); the eslint LSP
+      -- would duplicate its diagnostics and complains in projects without a
+      -- local eslint ("Unable to find ESLint library").
       automatic_enable = {
-        exclude = { "jdtls" },
+        exclude = { "jdtls", "eslint" },
       },
     },
     dependencies = {
